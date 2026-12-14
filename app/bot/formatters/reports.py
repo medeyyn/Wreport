@@ -99,8 +99,6 @@ def format_payment_event(event: PaymentEvent) -> str:
     ]
     if event.description:
         lines.append(f"Товар: {escape(event.description)}")
-    if event.customer:
-        lines.append(f"Клиент: {escape(event.customer)}")
     if event.failure_reason:
         lines.append(f"Причина: {escape(event.failure_reason)}")
     lines.append(f"<i>{event.occurred_at:%d.%m.%Y %H:%M} · ID {escape(event.payment_id)}</i>")

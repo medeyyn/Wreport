@@ -24,7 +24,7 @@ def sample_events(tz: ZoneInfo, currency: str = "KZT") -> list[PaymentEvent]:
             currency=currency,
             occurred_at=now,
             customer="@demo_user",
-            description="Подписка на 1 месяц",
+            description="Товар на 1 месяц",
         ),
         PaymentEvent(
             payment_id="mock-0002",
@@ -33,7 +33,7 @@ def sample_events(tz: ZoneInfo, currency: str = "KZT") -> list[PaymentEvent]:
             currency=currency,
             occurred_at=now,
             customer="@another_user",
-            description="Подписка на 1 год",
+            description="Товар на 1 год",
             failure_reason="Недостаточно средств",
         ),
     ]

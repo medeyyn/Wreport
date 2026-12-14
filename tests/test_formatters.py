@@ -34,10 +34,12 @@ def test_payment_event_escapes_html():
         status=PaymentStatus.FAILED,
         amount=Decimal("10"),
         occurred_at=datetime(2026, 12, 14, 9, 5, tzinfo=TZ),
-        customer="<script>",
+        customer="@secret_customer",
+        description="<script>",
         failure_reason="Card declined",
     )
     text = format_payment_event(event)
     assert "Платёж не прошёл" in text
     assert "&lt;script&gt;" in text
+    assert "@secret_customer" not in text  # customer is intentionally not shown
     assert "Card declined" in text

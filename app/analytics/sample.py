@@ -54,7 +54,34 @@ def day_orders(day: date, tz: ZoneInfo, currency: str) -> list[Order]:
                 customer=f"demo-{rng.randrange(500):03d}",
             )
             orders.append(Order(location, tuple(lines), event))
+    # Script occasional incidents alongside normal traffic for the offline demo.
+    if day.day % 3 == 2:
+        orders.extend(_review_scenario(day, start, currency, PaymentStatus.SUCCEEDED, 2))
+    if day.day % 5 == 4:
+        orders.extend(_review_scenario(day, start, currency, PaymentStatus.FAILED, 3))
     return sorted(orders, key=lambda order: order.payment.occurred_at)
+
+
+def _review_scenario(
+    day: date, start: datetime, currency: str, status: PaymentStatus, count: int
+) -> list[Order]:
+    name, price, cost = CATALOG[0]
+    line = Line(product=name, price=price, cost=cost, quantity=1)
+    return [
+        Order(
+            LOCATIONS[1],
+            (line,),
+            PaymentEvent(
+                payment_id=f"demo-{day}-{status}-{i}",
+                status=status,
+                amount=price,
+                occurred_at=start + timedelta(hours=2, minutes=i),
+                currency=currency,
+                customer=f"demo-scenario-{status}",
+            ),
+        )
+        for i in range(count)
+    ]
 
 
 def stock_snapshot(day: date) -> list[Lot]:

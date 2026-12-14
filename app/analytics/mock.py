@@ -10,7 +10,14 @@ from pydantic import BaseModel, ConfigDict
 from app.analytics.inventory import HISTORY_DAYS, Inventory, analyze_inventory
 from app.analytics.sales import Order, Summary, compare, percent_change, summarize
 from app.analytics.sample import day_orders, stock_snapshot
-from app.models import AnalyticsReport, DateRange, ReportPeriod, TopProduct, resolve_period
+from app.models import (
+    AnalyticsReport,
+    DateRange,
+    ReportPeriod,
+    TopProduct,
+    resolve_period,
+)
+from app.payments.review import Review, detect_suspicious
 
 
 class DailySales(BaseModel):
@@ -32,6 +39,7 @@ class ReportDetails(BaseModel):
     gross_profit_pct: float | None
     daily: tuple[DailySales, ...]
     inventory: Inventory
+    reviews: tuple[Review, ...]
 
 
 class MockAnalyticsProvider:
@@ -119,4 +127,5 @@ class MockAnalyticsProvider:
             gross_profit_pct=percent_change(current.gross_profit, previous.gross_profit),
             daily=tuple(daily),
             inventory=inventory,
+            reviews=tuple(detect_suspicious(order.payment for order in orders)),
         )

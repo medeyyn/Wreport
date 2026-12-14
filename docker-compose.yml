@@ -1,0 +1,14 @@
+services:
+  bot:
+    build: .
+    container_name: wreport-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Store SQLite inside the mounted volume
+      DATABASE_URL: sqlite+aiosqlite:////srv/wreport/data/wreport.db
+    volumes:
+      - wreport-data:/srv/wreport/data
+
+volumes:
+  wreport-data:

@@ -1,0 +1,10 @@
+# Module ownership — see README "Module ownership".
+# Alexander: uncomment the lines below and replace ALEXANDER_GITHUB with your
+# GitHub username in your first PR (invalid usernames make GitHub flag this file).
+*                         @medeyyn
+# /app/analytics/           @ALEXANDER_GITHUB
+# /app/integrations/        @ALEXANDER_GITHUB
+# /app/payments/            @ALEXANDER_GITHUB
+# /app/models/              @medeyyn @ALEXANDER_GITHUB
+# /app/services.py          @medeyyn @ALEXANDER_GITHUB
+# /app/database/tables.py   @medeyyn @ALEXANDER_GITHUB

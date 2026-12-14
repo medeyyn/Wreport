@@ -1,34 +1,34 @@
-"""Deterministic mock analytics for local development and tests.
+"""Offline analytics using the same transactions for every overlapping period."""
 
-Owner: Alexander (initial version provided by Medina so the bot runs end-to-end).
-Numbers are generated from the date, so the same period always yields the
-same report — handy for screenshots and snapshot tests.
-"""
-
-from __future__ import annotations
-
-import random
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from app.models import (
-    AnalyticsReport,
-    MetricDelta,
-    PaymentStats,
-    ReportPeriod,
-    SalesMetrics,
-    TopProduct,
-    resolve_period,
-)
+from pydantic import BaseModel, ConfigDict
 
-MOCK_PRODUCTS = [
-    "Vbox Pro — monthly subscription",
-    "Vbox Pro — annual subscription",
-    "Extra channel",
-    "Analytics Premium",
-    "Trial",
-]
+from app.analytics.sales import Summary, compare, percent_change, summarize
+from app.analytics.sample import day_orders
+from app.models import AnalyticsReport, DateRange, ReportPeriod, TopProduct, resolve_period
+
+
+class DailySales(BaseModel):
+    day: date
+    revenue: Decimal
+    gross_profit: Decimal
+    orders_count: int
+
+
+class ReportDetails(BaseModel):
+    """Backend-only data until extra Telegram fields are agreed with Medina."""
+
+    model_config = ConfigDict(frozen=True)
+
+    report: AnalyticsReport
+    current: Summary
+    previous_range: DateRange
+    previous: Summary
+    gross_profit_pct: float | None
+    daily: tuple[DailySales, ...]
 
 
 class MockAnalyticsProvider:
@@ -39,43 +39,63 @@ class MockAnalyticsProvider:
     async def get_report(
         self, period: ReportPeriod, *, now: datetime | None = None
     ) -> AnalyticsReport:
-        now = now or datetime.now(self._tz)
-        date_range = resolve_period(period, now.date())
-        rng = random.Random(f"{period}:{date_range.start}:{date_range.end}")
-        days = (date_range.end - date_range.start).days + 1
+        return (await self.get_details(period, now=now)).report
 
-        orders = rng.randint(15, 40) * days
-        revenue = Decimal(orders * rng.randint(900, 2500))
-        refunds_count = rng.randint(0, max(1, orders // 25))
-        refunds_amount = Decimal(refunds_count * rng.randint(500, 1500))
+    async def get_details(
+        self, period: ReportPeriod, *, now: datetime | None = None
+    ) -> ReportDetails:
+        if now is not None and now.utcoffset() is None:
+            raise ValueError("now must be timezone-aware")
+        now = now.astimezone(self._tz) if now else datetime.now(self._tz)
+        span = resolve_period(period, now.date())
+        length = (span.end - span.start).days + 1
+        previous_range = DateRange(
+            start=span.start - timedelta(days=length), end=span.start - timedelta(days=1)
+        )
+        previous_orders = []
+        orders = []
+        daily = []
+        for offset in range(length):
+            previous_orders.extend(
+                day_orders(previous_range.start + timedelta(days=offset), self._tz, self._currency)
+            )
+            day = span.start + timedelta(days=offset)
+            batch = [
+                order
+                for order in day_orders(day, self._tz, self._currency)
+                if order.payment.occurred_at <= now
+            ]
+            orders.extend(batch)
+            totals = summarize(batch)
+            daily.append(
+                DailySales(
+                    day=day,
+                    revenue=totals.sales.revenue,
+                    gross_profit=totals.gross_profit,
+                    orders_count=totals.sales.orders_count,
+                )
+            )
 
-        failed = rng.randint(0, max(1, orders // 10))
-        pending = rng.randint(0, 3)
-
-        products = rng.sample(MOCK_PRODUCTS, k=3)
-        top = []
-        remaining = revenue
-        for i, name in enumerate(products):
-            share = remaining * Decimal("0.5") if i < len(products) - 1 else remaining
-            share = share.quantize(Decimal("1"))
-            top.append(TopProduct(name=name, quantity=max(1, orders // (i + 2)), revenue=share))
-            remaining -= share
-
-        return AnalyticsReport(
+        current = summarize(orders)
+        previous = summarize(previous_orders)
+        report = AnalyticsReport(
             period=period,
-            date_range=date_range,
+            date_range=span,
             generated_at=now,
             currency=self._currency,
-            sales=SalesMetrics(
-                revenue=revenue,
-                orders_count=orders,
-                refunds_amount=refunds_amount,
-                refunds_count=refunds_count,
-            ),
-            payments=PaymentStats(successful=orders, failed=failed, pending=pending),
-            top_products=top,
-            delta=MetricDelta(
-                revenue_pct=round(rng.uniform(-25, 35), 1),
-                orders_pct=round(rng.uniform(-20, 30), 1),
-            ),
+            sales=current.sales,
+            payments=current.payments,
+            top_products=[
+                TopProduct(name=row.name, quantity=row.quantity, revenue=row.revenue)
+                for row in current.products
+            ],
+            delta=compare(current.sales, previous.sales),
+        )
+        return ReportDetails(
+            report=report,
+            current=current,
+            previous_range=previous_range,
+            previous=previous,
+            gross_profit_pct=percent_change(current.gross_profit, previous.gross_profit),
+            daily=tuple(daily),
         )

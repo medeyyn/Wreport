@@ -8,14 +8,14 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict
 
 from app.analytics.inventory import HISTORY_DAYS, Inventory, analyze_inventory
-from app.analytics.sales import Summary, compare, percent_change, summarize
+from app.analytics.sales import Summary, percent_change, summarize
 from app.analytics.sample import day_orders, stock_snapshot
+from app.analytics.service import build_report, local_time, previous_period
 from app.integrations.records import Order
 from app.models import (
     AnalyticsReport,
     DateRange,
     ReportPeriod,
-    TopProduct,
     resolve_period,
 )
 from app.payments.review import Review, detect_suspicious
@@ -56,17 +56,13 @@ class MockAnalyticsProvider:
     async def get_details(
         self, period: ReportPeriod, *, now: datetime | None = None
     ) -> ReportDetails:
-        if now is not None and now.utcoffset() is None:
-            raise ValueError("now must be timezone-aware")
-        now = now.astimezone(self._tz) if now else datetime.now(self._tz)
+        now = local_time(now, self._tz)
         return await asyncio.to_thread(self._build, period, now)
 
     def _build(self, period: ReportPeriod, now: datetime) -> ReportDetails:
         span = resolve_period(period, now.date())
         length = (span.end - span.start).days + 1
-        previous_range = DateRange(
-            start=span.start - timedelta(days=length), end=span.start - timedelta(days=1)
-        )
+        previous_range = previous_period(span)
         first_day = min(previous_range.start, span.end - timedelta(days=HISTORY_DAYS))
         batches: dict[date, list[Order]] = {}
         day = first_day
@@ -107,19 +103,7 @@ class MockAnalyticsProvider:
 
         current = summarize(orders)
         previous = summarize(previous_orders)
-        report = AnalyticsReport(
-            period=period,
-            date_range=span,
-            generated_at=now,
-            currency=self._currency,
-            sales=current.sales,
-            payments=current.payments,
-            top_products=[
-                TopProduct(name=row.name, quantity=row.quantity, revenue=row.revenue)
-                for row in current.products
-            ],
-            delta=compare(current.sales, previous.sales),
-        )
+        report = build_report(period, span, now, self._currency, current, previous)
         return ReportDetails(
             report=report,
             current=current,

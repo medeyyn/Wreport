@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.analytics.sales import Order
+from app.integrations.records import Order
 from app.models import PaymentStatus
 
 HISTORY_DAYS = 7

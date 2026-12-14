@@ -6,7 +6,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from app.analytics.inventory import Lot
-from app.analytics.sales import Line, Order
+from app.integrations.records import Line, Order
 from app.models import PaymentEvent, PaymentStatus
 
 LOCATIONS = ("БЦ Орбита", "Кампус", "Вокзал", "Сити Парк")

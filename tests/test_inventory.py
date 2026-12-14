@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 
 from app.analytics.inventory import Lot, analyze_inventory
-from app.analytics.sales import Line, Order
+from app.integrations.records import Line, Order
 from app.models import PaymentEvent, PaymentStatus, ReportPeriod
 from tests.conftest import FIXED_NOW
 

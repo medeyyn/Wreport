@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ConfigDict
 
 from app.analytics.inventory import HISTORY_DAYS, Inventory, analyze_inventory
-from app.analytics.sales import Order, Summary, compare, percent_change, summarize
+from app.analytics.sales import Summary, compare, percent_change, summarize
 from app.analytics.sample import day_orders, stock_snapshot
+from app.integrations.records import Order
 from app.models import (
     AnalyticsReport,
     DateRange,

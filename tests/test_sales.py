@@ -5,7 +5,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.analytics.mock import MockAnalyticsProvider
-from app.analytics.sales import Line, Order, compare, percent_change, summarize
+from app.analytics.sales import compare, percent_change, summarize
+from app.integrations.records import Line, Order
 from app.models import PaymentEvent, PaymentStatus, ReportPeriod
 from tests.conftest import FIXED_NOW, TZ
 

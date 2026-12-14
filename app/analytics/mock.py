@@ -23,16 +23,16 @@ from app.models import (
 )
 
 MOCK_PRODUCTS = [
-    "Vbox Pro — monthly subscription",
-    "Vbox Pro — annual subscription",
-    "Extra channel",
-    "Analytics Premium",
-    "Trial",
+    "Подписка на 1 месяц",
+    "Подписка на 1 год",
+    "Дополнительный канал",
+    "Аналитика Премиум",
+    "Пробный период",
 ]
 
 
 class MockAnalyticsProvider:
-    def __init__(self, *, tz: ZoneInfo, currency: str = "RUB") -> None:
+    def __init__(self, *, tz: ZoneInfo, currency: str = "KZT") -> None:
         self._tz = tz
         self._currency = currency
 

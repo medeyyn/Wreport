@@ -8,18 +8,19 @@ from tests.conftest import FIXED_NOW, TZ
 
 def test_format_money():
     assert format_money(Decimal("1234567"), "RUB") == "1 234 567 ₽"
-    assert format_money(Decimal("99.5"), "USD") == "99.50 $"
+    assert format_money(Decimal("99.5"), "USD") == "99,50 $"
     assert format_money(Decimal("5"), "GBP") == "5 GBP"
 
 
 async def test_report_contains_key_metrics(analytics):
     report = await analytics.get_report(ReportPeriod.TODAY, now=FIXED_NOW)
     text = format_report(report)
-    assert "Report: Today" in text
+    assert "Отчёт: Сегодня" in text
     assert "14.12.2026" in text
     assert str(report.sales.orders_count) in text
-    assert format_money(report.sales.revenue, "RUB") in text
-    assert "Top products" in text
+    assert format_money(report.sales.revenue, "KZT") in text
+    assert "₸" in text
+    assert "Топ товаров" in text
 
 
 async def test_range_report_shows_both_dates(analytics):
@@ -37,6 +38,6 @@ def test_payment_event_escapes_html():
         failure_reason="Card declined",
     )
     text = format_payment_event(event)
-    assert "Payment failed" in text
+    assert "Платёж не прошёл" in text
     assert "&lt;script&gt;" in text
     assert "Card declined" in text

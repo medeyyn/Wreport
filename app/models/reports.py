@@ -110,7 +110,7 @@ class AnalyticsReport(BaseModel):
     period: ReportPeriod
     date_range: DateRange
     generated_at: datetime
-    currency: str = "RUB"
+    currency: str = "KZT"
     sales: SalesMetrics
     payments: PaymentStats
     top_products: list[TopProduct] = Field(default_factory=list)

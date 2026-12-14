@@ -14,25 +14,27 @@ from zoneinfo import ZoneInfo
 from app.models import PaymentEvent, PaymentStatus
 
 
-def sample_events(tz: ZoneInfo) -> list[PaymentEvent]:
+def sample_events(tz: ZoneInfo, currency: str = "KZT") -> list[PaymentEvent]:
     now = datetime.now(tz)
     return [
         PaymentEvent(
             payment_id="mock-0001",
             status=PaymentStatus.SUCCEEDED,
             amount=Decimal("1990"),
+            currency=currency,
             occurred_at=now,
             customer="@demo_user",
-            description="Vbox Pro — monthly subscription",
+            description="Подписка на 1 месяц",
         ),
         PaymentEvent(
             payment_id="mock-0002",
             status=PaymentStatus.FAILED,
             amount=Decimal("17990"),
+            currency=currency,
             occurred_at=now,
             customer="@another_user",
-            description="Vbox Pro — annual subscription",
-            failure_reason="Insufficient funds",
+            description="Подписка на 1 год",
+            failure_reason="Недостаточно средств",
         ),
     ]
 

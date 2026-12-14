@@ -24,7 +24,7 @@ class PaymentEvent(BaseModel):
     payment_id: str
     status: PaymentStatus
     amount: Decimal = Field(ge=0)
-    currency: str = "RUB"
+    currency: str = "KZT"
     occurred_at: datetime
     customer: str | None = None
     description: str | None = None

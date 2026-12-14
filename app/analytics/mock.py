@@ -1,34 +1,46 @@
-"""Deterministic mock analytics for local development and tests.
+"""Offline analytics using the same transactions for every overlapping period."""
 
-Owner: Alexander (initial version provided by Medina so the bot runs end-to-end).
-Numbers are generated from the date, so the same period always yields the
-same report — handy for screenshots and snapshot tests.
-"""
-
-from __future__ import annotations
-
-import random
-from datetime import datetime
+import asyncio
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from pydantic import BaseModel, ConfigDict
+
+from app.analytics.inventory import HISTORY_DAYS, Inventory, analyze_inventory
+from app.analytics.sales import Summary, percent_change, summarize
+from app.analytics.sample import day_orders, stock_snapshot
+from app.analytics.service import build_report, local_time, previous_period
+from app.integrations.records import Order
 from app.models import (
     AnalyticsReport,
-    MetricDelta,
-    PaymentStats,
+    DateRange,
     ReportPeriod,
-    SalesMetrics,
-    TopProduct,
     resolve_period,
 )
+from app.payments.review import Review, detect_suspicious
 
-MOCK_PRODUCTS = [
-    "Товар на 1 месяц",
-    "Товар на 1 год",
-    "Дополнительный канал",
-    "Аналитика Премиум",
-    "Пробный период",
-]
+
+class DailySales(BaseModel):
+    day: date
+    revenue: Decimal
+    gross_profit: Decimal
+    orders_count: int
+
+
+class ReportDetails(BaseModel):
+    """Backend-only data until extra Telegram fields are agreed with Medina."""
+
+    model_config = ConfigDict(frozen=True)
+
+    report: AnalyticsReport
+    current: Summary
+    previous_range: DateRange
+    previous: Summary
+    gross_profit_pct: float | None
+    daily: tuple[DailySales, ...]
+    inventory: Inventory
+    reviews: tuple[Review, ...]
 
 
 class MockAnalyticsProvider:
@@ -39,43 +51,66 @@ class MockAnalyticsProvider:
     async def get_report(
         self, period: ReportPeriod, *, now: datetime | None = None
     ) -> AnalyticsReport:
-        now = now or datetime.now(self._tz)
-        date_range = resolve_period(period, now.date())
-        rng = random.Random(f"{period}:{date_range.start}:{date_range.end}")
-        days = (date_range.end - date_range.start).days + 1
+        return (await self.get_details(period, now=now)).report
 
-        orders = rng.randint(15, 40) * days
-        revenue = Decimal(orders * rng.randint(900, 2500))
-        refunds_count = rng.randint(0, max(1, orders // 25))
-        refunds_amount = Decimal(refunds_count * rng.randint(500, 1500))
+    async def get_details(
+        self, period: ReportPeriod, *, now: datetime | None = None
+    ) -> ReportDetails:
+        now = local_time(now, self._tz)
+        return await asyncio.to_thread(self._build, period, now)
 
-        failed = rng.randint(0, max(1, orders // 10))
-        pending = rng.randint(0, 3)
+    def _build(self, period: ReportPeriod, now: datetime) -> ReportDetails:
+        span = resolve_period(period, now.date())
+        length = (span.end - span.start).days + 1
+        previous_range = previous_period(span)
+        first_day = min(previous_range.start, span.end - timedelta(days=HISTORY_DAYS))
+        batches: dict[date, list[Order]] = {}
+        day = first_day
+        while day <= span.end:
+            batches[day] = [
+                order
+                for order in day_orders(day, self._tz, self._currency)
+                if order.payment.occurred_at <= now
+            ]
+            day += timedelta(days=1)
 
-        products = rng.sample(MOCK_PRODUCTS, k=3)
-        top = []
-        remaining = revenue
-        for i, name in enumerate(products):
-            share = remaining * Decimal("0.5") if i < len(products) - 1 else remaining
-            share = share.quantize(Decimal("1"))
-            top.append(TopProduct(name=name, quantity=max(1, orders // (i + 2)), revenue=share))
-            remaining -= share
-
-        return AnalyticsReport(
-            period=period,
-            date_range=date_range,
-            generated_at=now,
-            currency=self._currency,
-            sales=SalesMetrics(
-                revenue=revenue,
-                orders_count=orders,
-                refunds_amount=refunds_amount,
-                refunds_count=refunds_count,
+        inventory = analyze_inventory(
+            span.end,
+            stock_snapshot(span.end),
+            (
+                order
+                for offset in range(1, HISTORY_DAYS + 1)
+                for order in batches[span.end - timedelta(days=offset)]
             ),
-            payments=PaymentStats(successful=orders, failed=failed, pending=pending),
-            top_products=top,
-            delta=MetricDelta(
-                revenue_pct=round(rng.uniform(-25, 35), 1),
-                orders_pct=round(rng.uniform(-20, 30), 1),
-            ),
+        )
+        previous_orders = []
+        orders = []
+        daily = []
+        for offset in range(length):
+            previous_orders.extend(batches[previous_range.start + timedelta(days=offset)])
+            day = span.start + timedelta(days=offset)
+            batch = batches[day]
+            orders.extend(batch)
+            totals = summarize(batch)
+            daily.append(
+                DailySales(
+                    day=day,
+                    revenue=totals.sales.revenue,
+                    gross_profit=totals.gross_profit,
+                    orders_count=totals.sales.orders_count,
+                )
+            )
+
+        current = summarize(orders)
+        previous = summarize(previous_orders)
+        report = build_report(period, span, now, self._currency, current, previous)
+        return ReportDetails(
+            report=report,
+            current=current,
+            previous_range=previous_range,
+            previous=previous,
+            gross_profit_pct=percent_change(current.gross_profit, previous.gross_profit),
+            daily=tuple(daily),
+            inventory=inventory,
+            reviews=tuple(detect_suspicious(order.payment for order in orders)),
         )

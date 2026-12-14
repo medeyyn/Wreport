@@ -55,3 +55,35 @@ details protocol. Agree on which fields to format, how to paginate, and whether
 review signals need alerts. No shared contract or Telegram changes are included.
 The production client, provider and payment monitor remain unconnected.
 Validate the formulas and thresholds against the Vbox Pro reference when available.
+
+## Offline client and monitor checks
+
+Keep `USE_MOCK_DATA=true`. Run the client, report reconciliation and restart
+scenarios without Telegram credentials or a running server.
+
+```sh
+python -m pytest -q tests/test_vbox_client.py tests/test_analytics_service.py tests/test_payment_monitor.py
+```
+
+The only feed paths are injected by tests using `httpx.MockTransport`.
+`VboxClient.from_settings` has no agreed routes and fails before any HTTP
+request. The tests exercise a provisional, internal data format.
+
+- The order feed returns a complete list for an inclusive local date range.
+  Each basket has lines, a location and one payment snapshot with an aware
+  timestamp. Refunds are represented by returned quantities. The provider
+  reads both periods together, filters by local time and rejects mixed currencies.
+- Payment changes have a positive, increasing sequence independent of payment
+  ID. The source must deliver a complete batch after the cursor. The first
+  poll starts at zero. Replayed changes keep their sequence, and new statuses
+  receive new sequences. Tests cover overlapping polls and SQLite restarts.
+- Import `app.payments.monitor` before `Database.init()` to register its table
+  on the existing Base. Pass `sessions=db.session` to `VboxPaymentMonitor` and
+  use a distinct feed key per source. The cursor advances before events are
+  returned. A crash during Telegram delivery can still lose an alert.
+
+Before enabling a live adapter, confirm the source, authentication, response
+examples, order identity, partial refunds, pagination, change ordering and
+initial backfill policy. Coordinate session injection in `app/services.py` and
+startup with Medina. The offline exporter and the running mock bot need none
+of these changes.

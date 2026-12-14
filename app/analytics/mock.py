@@ -1,13 +1,15 @@
 """Offline analytics using the same transactions for every overlapping period."""
 
+import asyncio
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 
-from app.analytics.sales import Summary, compare, percent_change, summarize
-from app.analytics.sample import day_orders
+from app.analytics.inventory import HISTORY_DAYS, Inventory, analyze_inventory
+from app.analytics.sales import Order, Summary, compare, percent_change, summarize
+from app.analytics.sample import day_orders, stock_snapshot
 from app.models import AnalyticsReport, DateRange, ReportPeriod, TopProduct, resolve_period
 
 
@@ -29,6 +31,7 @@ class ReportDetails(BaseModel):
     previous: Summary
     gross_profit_pct: float | None
     daily: tuple[DailySales, ...]
+    inventory: Inventory
 
 
 class MockAnalyticsProvider:
@@ -47,24 +50,41 @@ class MockAnalyticsProvider:
         if now is not None and now.utcoffset() is None:
             raise ValueError("now must be timezone-aware")
         now = now.astimezone(self._tz) if now else datetime.now(self._tz)
+        return await asyncio.to_thread(self._build, period, now)
+
+    def _build(self, period: ReportPeriod, now: datetime) -> ReportDetails:
         span = resolve_period(period, now.date())
         length = (span.end - span.start).days + 1
         previous_range = DateRange(
             start=span.start - timedelta(days=length), end=span.start - timedelta(days=1)
         )
-        previous_orders = []
-        orders = []
-        daily = []
-        for offset in range(length):
-            previous_orders.extend(
-                day_orders(previous_range.start + timedelta(days=offset), self._tz, self._currency)
-            )
-            day = span.start + timedelta(days=offset)
-            batch = [
+        first_day = min(previous_range.start, span.end - timedelta(days=HISTORY_DAYS))
+        batches: dict[date, list[Order]] = {}
+        day = first_day
+        while day <= span.end:
+            batches[day] = [
                 order
                 for order in day_orders(day, self._tz, self._currency)
                 if order.payment.occurred_at <= now
             ]
+            day += timedelta(days=1)
+
+        inventory = analyze_inventory(
+            span.end,
+            stock_snapshot(span.end),
+            (
+                order
+                for offset in range(1, HISTORY_DAYS + 1)
+                for order in batches[span.end - timedelta(days=offset)]
+            ),
+        )
+        previous_orders = []
+        orders = []
+        daily = []
+        for offset in range(length):
+            previous_orders.extend(batches[previous_range.start + timedelta(days=offset)])
+            day = span.start + timedelta(days=offset)
+            batch = batches[day]
             orders.extend(batch)
             totals = summarize(batch)
             daily.append(
@@ -98,4 +118,5 @@ class MockAnalyticsProvider:
             previous=previous,
             gross_profit_pct=percent_change(current.gross_profit, previous.gross_profit),
             daily=tuple(daily),
+            inventory=inventory,
         )

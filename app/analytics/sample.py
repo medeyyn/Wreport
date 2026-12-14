@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from app.analytics.inventory import Lot
 from app.analytics.sales import Line, Order
 from app.models import PaymentEvent, PaymentStatus
 
@@ -54,3 +55,30 @@ def day_orders(day: date, tz: ZoneInfo, currency: str) -> list[Order]:
             )
             orders.append(Order(location, tuple(lines), event))
     return sorted(orders, key=lambda order: order.payment.occurred_at)
+
+
+def stock_snapshot(day: date) -> list[Lot]:
+    """Independent mock stock counts, including a stockout and short-dated batches."""
+    rng = random.Random(f"stock-{day}")
+    lots = []
+    for index, location in enumerate(LOCATIONS):
+        for product, _, _ in CATALOG:
+            quantity = 0 if index == 0 and product == "Вода" else rng.randint(8, 36)
+            lots.append(
+                Lot(
+                    location=location,
+                    product=product,
+                    quantity=quantity,
+                    expires_on=day + timedelta(days=rng.randint(4, 30)),
+                )
+            )
+            if product in ("Сэндвич", "Йогурт"):
+                lots.append(
+                    Lot(
+                        location=location,
+                        product=product,
+                        quantity=rng.randint(1, 6),
+                        expires_on=day + timedelta(days=index - 1),
+                    )
+                )
+    return lots

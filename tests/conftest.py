@@ -9,7 +9,7 @@ from app.analytics.mock import MockAnalyticsProvider
 from app.config import Settings
 from app.database import Database
 
-TZ = ZoneInfo("Europe/Moscow")
+TZ = ZoneInfo("Asia/Almaty")
 FIXED_NOW = datetime(2026, 12, 14, 12, 0, tzinfo=TZ)
 
 
@@ -19,7 +19,7 @@ def settings() -> Settings:
         _env_file=None,  # never read a developer's real .env in tests
         bot_token="123456:TEST-token",
         database_url="sqlite+aiosqlite:///:memory:",
-        timezone="Europe/Moscow",
+        timezone="Asia/Almaty",
     )
 
 

@@ -15,7 +15,7 @@ from app.models import AnalyticsReport, ReportPeriod
 
 
 class VboxAnalyticsProvider:
-    def __init__(self, client: VboxClient, *, tz: ZoneInfo, currency: str = "RUB") -> None:
+    def __init__(self, client: VboxClient, *, tz: ZoneInfo, currency: str = "KZT") -> None:
         self._client = client
         self._tz = tz
         self._currency = currency

@@ -1,22 +1,22 @@
 """Static bot texts. Owner: Medina."""
 
 START_TEXT = (
-    "👋 <b>Welcome to Wreport!</b>\n\n"
-    "I send sales and payment analytics right here in Telegram.\n\n"
-    "You're now subscribed to the daily report and payment alerts. "
-    "Pick a period below or use /help to see all commands."
+    "👋 <b>Добро пожаловать в Wreport!</b>\n\n"
+    "Я присылаю аналитику продаж и платежей прямо в Telegram.\n\n"
+    "Вы подписаны на ежедневный отчёт и уведомления о платежах. "
+    "Выберите период ниже или отправьте /help, чтобы увидеть все команды."
 )
 
 HELP_TEXT = (
-    "<b>Commands</b>\n"
-    "/start — subscribe and open the main menu\n"
-    "/report — sales report (choose a period)\n"
-    "/today — report for today\n"
-    "/stop — unsubscribe from scheduled reports and alerts\n"
-    "/help — this message\n\n"
-    "The daily report is sent automatically at {report_time} ({timezone})."
+    "<b>Команды</b>\n"
+    "/start — подписаться и открыть меню\n"
+    "/report — отчёт о продажах (выбор периода)\n"
+    "/today — отчёт за сегодня\n"
+    "/stop — отписаться от отчётов и уведомлений\n"
+    "/help — эта справка\n\n"
+    "Ежедневный отчёт приходит автоматически в {report_time} ({timezone})."
 )
 
-STOP_TEXT = "🔕 You've been unsubscribed. Send /start to subscribe again."
-CHOOSE_PERIOD_TEXT = "📅 Choose a report period:"
-ACCESS_DENIED_TEXT = "⛔ Sorry, you don't have access to this bot."
+STOP_TEXT = "🔕 Вы отписались от рассылки. Чтобы подписаться снова, отправьте /start."
+CHOOSE_PERIOD_TEXT = "📅 Выберите период отчёта:"
+ACCESS_DENIED_TEXT = "⛔ Извините, у вас нет доступа к этому боту."

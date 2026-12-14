@@ -31,7 +31,7 @@ async def test_start_subscribes_and_greets(db):
     await cmd_start(msg, db=db)
     assert await db.daily_report_chat_ids() == [7]
     text = msg.answer.await_args.args[0]
-    assert "Welcome to Wreport" in text
+    assert "Добро пожаловать в Wreport" in text
     assert msg.answer.await_args.kwargs["reply_markup"] is not None
 
 
@@ -54,7 +54,7 @@ async def test_stop_unsubscribes(db):
 async def test_today_uses_analytics(analytics):
     msg = fake_message()
     await cmd_today(msg, analytics=analytics)
-    assert "Report: Today" in msg.answer.await_args.args[0]
+    assert "Отчёт: Сегодня" in msg.answer.await_args.args[0]
 
 
 async def test_backend_unavailable_shows_friendly_message():
@@ -69,7 +69,7 @@ async def test_period_callback(analytics):
     await on_period_selected(
         query, callback_data=ReportCallback(period=ReportPeriod.MONTH), analytics=analytics
     )
-    assert "Last 30 days" in query.message.answer.await_args.args[0]
+    assert "30 дней" in query.message.answer.await_args.args[0]
     query.answer.assert_awaited_once()
 
 
@@ -84,7 +84,7 @@ async def test_daily_report_job_broadcasts(db, settings, analytics):
     bot = SimpleNamespace(send_message=AsyncMock())
     await send_daily_report(bot, db, s, analytics)
     assert [c.args[0] for c in bot.send_message.await_args_list] == [1, 2]
-    assert "Yesterday" in bot.send_message.await_args.args[1]
+    assert "Вчера" in bot.send_message.await_args.args[1]
 
 
 async def test_payment_job_sends_alerts(db, settings):
@@ -92,7 +92,7 @@ async def test_payment_job_sends_alerts(db, settings):
     bot = SimpleNamespace(send_message=AsyncMock())
     monitor = MockPaymentMonitor(sample_events(TZ))
     await poll_payments(bot, db, settings, monitor)
-    assert "New payment" in bot.send_message.await_args.args[1]
+    assert "Новый платёж" in bot.send_message.await_args.args[1]
 
 
 async def test_payment_job_tolerates_unimplemented_monitor(db, settings):

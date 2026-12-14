@@ -14,11 +14,11 @@ from app.database import Database
 from app.services import Services
 
 BOT_COMMANDS = [
-    BotCommand(command="start", description="Subscribe and open the menu"),
-    BotCommand(command="report", description="Sales report"),
-    BotCommand(command="today", description="Report for today"),
-    BotCommand(command="stop", description="Unsubscribe"),
-    BotCommand(command="help", description="Help"),
+    BotCommand(command="start", description="Подписаться и открыть меню"),
+    BotCommand(command="report", description="Отчёт о продажах"),
+    BotCommand(command="today", description="Отчёт за сегодня"),
+    BotCommand(command="stop", description="Отписаться"),
+    BotCommand(command="help", description="Справка"),
 ]
 
 

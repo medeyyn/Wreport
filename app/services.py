@@ -29,7 +29,7 @@ def build_services(settings: Settings) -> Services:
 
         return Services(
             analytics=MockAnalyticsProvider(tz=settings.tz, currency=settings.report_currency),
-            payments=MockPaymentMonitor(sample_events(settings.tz)),
+            payments=MockPaymentMonitor(sample_events(settings.tz, settings.report_currency)),
         )
 
     from app.analytics.service import VboxAnalyticsProvider

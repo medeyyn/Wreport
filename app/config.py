@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     report_chat_ids: Annotated[list[int], NoDecode] = Field(default_factory=list)
 
     # --- Scheduling ---
-    timezone: str = "Europe/Moscow"
+    timezone: str = "Asia/Almaty"
     daily_report_time: time = time(9, 0)
     payment_poll_interval_seconds: int = Field(default=60, ge=5)
 
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # --- Misc ---
     log_level: str = "INFO"
-    report_currency: str = "RUB"
+    report_currency: str = "KZT"
 
     @field_validator("admin_ids", "report_chat_ids", mode="before")
     @classmethod

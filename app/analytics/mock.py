@@ -43,7 +43,7 @@ class ReportDetails(BaseModel):
 
 
 class MockAnalyticsProvider:
-    def __init__(self, *, tz: ZoneInfo, currency: str = "RUB") -> None:
+    def __init__(self, *, tz: ZoneInfo, currency: str = "KZT") -> None:
         self._tz = tz
         self._currency = currency
 
